@@ -1,0 +1,43 @@
+name: Nix checks
+
+on:
+  workflow_call:
+    inputs:
+      check_command:
+        description: Command to validate the flake
+        type: string
+        default: nix flake check
+      lint_command:
+        description: Command to run lint checks (empty to skip)
+        type: string
+        default: ""
+      format_command:
+        description: Command to check formatting (empty to skip)
+        type: string
+        default: treefmt --ci --walk git
+
+permissions:
+  contents: read
+
+jobs:
+  nix-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Check flake
+        run: nix develop . --command bash -lc "${{ inputs.check_command }}"
+
+      - name: Lint
+        if: inputs.lint_command != ''
+        run: nix develop . --command bash -lc "${{ inputs.lint_command }}"
+
+      - name: Check formatting
+        if: inputs.format_command != ''
+        run: nix develop . --command bash -lc "${{ inputs.format_command }}"
